@@ -1,0 +1,98 @@
+{
+  "entities": {
+    "FxyProject": {
+      "title": "FxyProject",
+      "description": "Creative AI project record owned by a single authenticated user across any of the 6 studios or AI Command Center.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "title": { "type": "string", "description": "Display title of the project (1-120 chars)." },
+        "studioType": { "type": "string", "enum": ["VIDEO", "ANIMATION", "WEBSITE", "DESIGN", "AUTOCLIP", "VOICE", "COMMAND"] },
+        "summary": { "type": "string", "description": "Short summary of the project goal or result." },
+        "prompt": { "type": "string", "description": "Primary user instruction or creative prompt." },
+        "outputText": { "type": "string", "description": "Generated text, script, storyboard, or code output." },
+        "status": { "type": "string", "enum": ["DRAFT", "PROCESSING", "COMPLETED", "FAILED"] },
+        "demoMode": { "type": "boolean", "description": "True if created in Demo Mode rather than live AI generation." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "studioType", "summary", "prompt", "outputText", "status", "demoMode", "createdAt", "updatedAt"]
+    },
+    "FxyAsset": {
+      "title": "FxyAsset",
+      "description": "Saved creative deliverable linked to a project such as scripts, storyboards, HTML/CSS/React code, SRT subtitles, or image prompts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "name": { "type": "string" },
+        "assetType": { "type": "string", "enum": ["SCRIPT", "STORYBOARD", "HTML_CODE", "CSS_CODE", "REACT_CODE", "IMAGE_PROMPT", "AUDIO_SCRIPT", "SUBTITLE_SRT", "CLIP_PLAN", "COMMAND_PLAN"] },
+        "studioType": { "type": "string", "enum": ["VIDEO", "ANIMATION", "WEBSITE", "DESIGN", "AUTOCLIP", "VOICE", "COMMAND"] },
+        "content": { "type": "string" },
+        "exportFormat": { "type": "string", "enum": ["TXT", "MD", "SRT", "HTML", "CSS", "TSX", "JSON", "MP4", "MP3", "PNG", "JPG"] },
+        "sizeBytes": { "type": "integer" },
+        "demoMode": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "name", "assetType", "studioType", "content", "exportFormat", "sizeBytes", "demoMode", "createdAt", "updatedAt"]
+    },
+    "FxyJob": {
+      "title": "FxyJob",
+      "description": "Automation Engine task record tracking status, progress, steps, retries, and cancellation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "title": { "type": "string" },
+        "studioType": { "type": "string", "enum": ["VIDEO", "ANIMATION", "WEBSITE", "DESIGN", "AUTOCLIP", "VOICE", "COMMAND"] },
+        "status": { "type": "string", "enum": ["QUEUED", "RUNNING", "COMPLETED", "FAILED", "CANCELLED"] },
+        "progress": { "type": "integer" },
+        "currentStep": { "type": "string" },
+        "steps": { "type": "array" },
+        "resultSummary": { "type": "string" },
+        "errorMessage": { "type": "string" },
+        "retryCount": { "type": "integer" },
+        "demoMode": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "title", "studioType", "status", "progress", "currentStep", "steps", "resultSummary", "errorMessage", "retryCount", "demoMode", "createdAt", "updatedAt"]
+    },
+    "FxyUsage": {
+      "title": "FxyUsage",
+      "description": "Per-user AI usage metrics, cost-control limits, and studio preferences for a calendar month.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "requestsCount": { "type": "integer" },
+        "estimatedTokens": { "type": "integer" },
+        "monthlyLimit": { "type": "integer" },
+        "demoModeEnabled": { "type": "boolean" },
+        "preferredModel": { "type": "string", "enum": ["gemini-4-hydrogen", "gemini-3.5-flash-lite"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "monthKey", "requestsCount", "estimatedTokens", "monthlyLimit", "demoModeEnabled", "preferredModel", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "FxyProject" },
+      "description": "Private creative projects belonging strictly to the authenticated owner."
+    },
+    "/users/{userId}/assets/{assetId}": {
+      "schema": { "$ref": "FxyAsset" },
+      "description": "Saved creative outputs and exportable source files owned by the user."
+    },
+    "/users/{userId}/jobs/{jobId}": {
+      "schema": { "$ref": "FxyJob" },
+      "description": "Automation engine queue jobs and workflow history for the owner."
+    },
+    "/users/{userId}/usage/{monthKey}": {
+      "schema": { "$ref": "FxyUsage" },
+      "description": "Monthly AI usage tracking, cost limits, and model preferences."
+    }
+  }
+}

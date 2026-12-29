@@ -1,0 +1,6 @@
+{
+  "name": "FXY AI Studio",
+  "description": "Create Anything. Powered by AI. All-in-one private futuristic AI creative suite featuring 6 studios, AI Command Center, and automation engine.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">FXY AI Studio</string>
+    <string name="tagline">Create Anything. Powered by AI.</string>
+    <string name="sign_in_with_google">Masuk dengan Google</string>
+    <string name="private_access_badge">AKSES PRIVAT • PEMILIK TUNGGAL</string>
+    <string name="provider_unconfigured">Provider belum dikonfigurasi.</string>
+    <string name="demo_mode_notice">Mode DEMO aktif — tidak menghasilkan file AI sungguhan.</string>
+</resources>

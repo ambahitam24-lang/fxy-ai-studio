@@ -1,0 +1,150 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStudioType(val) {
+      return val in ['VIDEO', 'ANIMATION', 'WEBSITE', 'DESIGN', 'AUTOCLIP', 'VOICE', 'COMMAND'];
+    }
+
+    function isValidProject(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        isValidStudioType(data.studioType) &&
+        data.summary is string && data.summary.size() <= 500 &&
+        data.prompt is string && data.prompt.size() <= 6000 &&
+        data.outputText is string && data.outputText.size() <= 60000 &&
+        data.status in ['DRAFT', 'PROCESSING', 'COMPLETED', 'FAILED'] &&
+        data.demoMode is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAsset(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.projectId is string && data.projectId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.assetType in ['SCRIPT', 'STORYBOARD', 'HTML_CODE', 'CSS_CODE', 'REACT_CODE', 'IMAGE_PROMPT', 'AUDIO_SCRIPT', 'SUBTITLE_SRT', 'CLIP_PLAN', 'COMMAND_PLAN'] &&
+        isValidStudioType(data.studioType) &&
+        data.content is string && data.content.size() <= 80000 &&
+        data.exportFormat in ['TXT', 'MD', 'SRT', 'HTML', 'CSS', 'TSX', 'JSON', 'MP4', 'MP3', 'PNG', 'JPG'] &&
+        data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 500000 &&
+        data.demoMode is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidJob(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.projectId is string && data.projectId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        isValidStudioType(data.studioType) &&
+        data.status in ['QUEUED', 'RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED'] &&
+        data.progress is int && data.progress >= 0 && data.progress <= 100 &&
+        data.currentStep is string && data.currentStep.size() <= 240 &&
+        data.steps is list && data.steps.size() <= 20 && (data.steps.size() == 0 || data.steps[0] is string) &&
+        data.resultSummary is string && data.resultSummary.size() <= 1000 &&
+        data.errorMessage is string && data.errorMessage.size() <= 1000 &&
+        data.retryCount is int && data.retryCount >= 0 && data.retryCount <= 5 &&
+        data.demoMode is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUsage(data, userId, monthKey) {
+      return data.userId is string && data.userId == userId &&
+        data.monthKey is string && data.monthKey == monthKey &&
+        data.requestsCount is int && data.requestsCount >= 0 && data.requestsCount <= 100000 &&
+        data.estimatedTokens is int && data.estimatedTokens >= 0 && data.estimatedTokens <= 500000000 &&
+        data.monthlyLimit is int && data.monthlyLimit >= 10 && data.monthlyLimit <= 10000 &&
+        data.demoModeEnabled is bool &&
+        data.preferredModel in ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/projects/{projectId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(projectId);
+      allow create: if isOwner(userId) && isValidId(projectId) &&
+        incoming().keys().hasAll(['userId', 'title', 'studioType', 'summary', 'prompt', 'outputText', 'status', 'demoMode', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'title', 'studioType', 'summary', 'prompt', 'outputText', 'status', 'demoMode', 'createdAt', 'updatedAt']) &&
+        isValidProject(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(projectId) &&
+        isValidProject(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'prompt', 'outputText', 'status', 'demoMode', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(projectId);
+    }
+
+    match /users/{userId}/assets/{assetId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(assetId);
+      allow create: if isOwner(userId) && isValidId(assetId) &&
+        incoming().keys().hasAll(['userId', 'projectId', 'name', 'assetType', 'studioType', 'content', 'exportFormat', 'sizeBytes', 'demoMode', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'projectId', 'name', 'assetType', 'studioType', 'content', 'exportFormat', 'sizeBytes', 'demoMode', 'createdAt', 'updatedAt']) &&
+        isValidAsset(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(assetId) &&
+        isValidAsset(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'content', 'sizeBytes', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(assetId);
+    }
+
+    match /users/{userId}/jobs/{jobId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(jobId);
+      allow create: if isOwner(userId) && isValidId(jobId) &&
+        incoming().keys().hasAll(['userId', 'projectId', 'title', 'studioType', 'status', 'progress', 'currentStep', 'steps', 'resultSummary', 'errorMessage', 'retryCount', 'demoMode', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'projectId', 'title', 'studioType', 'status', 'progress', 'currentStep', 'steps', 'resultSummary', 'errorMessage', 'retryCount', 'demoMode', 'createdAt', 'updatedAt']) &&
+        isValidJob(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(jobId) &&
+        isValidJob(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'progress', 'currentStep', 'resultSummary', 'errorMessage', 'retryCount', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(jobId);
+    }
+
+    match /users/{userId}/usage/{monthKey} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(monthKey);
+      allow create: if isOwner(userId) && isValidId(monthKey) &&
+        incoming().keys().hasAll(['userId', 'monthKey', 'requestsCount', 'estimatedTokens', 'monthlyLimit', 'demoModeEnabled', 'preferredModel', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'monthKey', 'requestsCount', 'estimatedTokens', 'monthlyLimit', 'demoModeEnabled', 'preferredModel', 'createdAt', 'updatedAt']) &&
+        isValidUsage(incoming(), userId, monthKey);
+      allow update: if isOwner(userId) && isValidId(monthKey) &&
+        isValidUsage(incoming(), userId, monthKey) &&
+        incoming().userId == existing().userId &&
+        incoming().monthKey == existing().monthKey &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['requestsCount', 'estimatedTokens', 'monthlyLimit', 'demoModeEnabled', 'preferredModel', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(monthKey);
+    }
+  }
+}
